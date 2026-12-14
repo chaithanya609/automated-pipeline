@@ -1,0 +1,34 @@
+# Virtual environments
+venv/
+.venv/
+env/
+ENV/
+
+# Python bytecode & caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Environment & secrets
+.env
+*.key
+*.pem
+
+# SQLite runtime databases (keep folder)
+instance/*.db
+instance/*.db-wal
+instance/*.db-shm
+!instance/.gitkeep
+
+# Generated logs & OS files
+*.log
+.DS_Store
+Thumbs.db
+.vscode/
+
+# Keep reports directory and generated Jenkins CSV reports available for archiving
+!reports/
+!reports/*.csv

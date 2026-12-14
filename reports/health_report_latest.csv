@@ -1,0 +1,6 @@
+Check ID,Website ID,Website Name,Website URL,Health Status,HTTP Status Code,Response Time (ms),Error Message,Checked At (UTC)
+5,5,HTTPBin Status 503 Demo,https://httpbin.org/status/503,DOWN,503,479,HTTP 503 Service Unavailable,2026-12-14T13:45:07.877Z
+4,4,HTTPBin Status 200,https://httpbin.org/status/200,UP,200,562,,2026-12-14T13:45:07.397Z
+3,3,GitHub,https://github.com,UP,200,97,,2026-12-14T13:45:06.834Z
+2,2,Python Official,https://www.python.org,UP,200,100,,2026-12-14T13:45:06.736Z
+1,1,Local Health Endpoint,http://127.0.0.1:3000/api/health,UP,200,21,,2026-12-14T13:45:06.636Z

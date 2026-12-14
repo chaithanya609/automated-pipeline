@@ -1,0 +1,6 @@
+{
+  "name": "Automated Website Health Checker",
+  "description": "DevOps automated website availability and response time monitoring system with real-time dashboard, SQLite history, CSV reports, Docker containerization, and Jenkins CI/CD pipeline.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

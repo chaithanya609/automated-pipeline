@@ -1,0 +1,374 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Automated Website Health Checker</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link
+      href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+      rel="stylesheet"
+    />
+    <link
+      href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+  </head>
+  <body>
+    <div class="app-shell d-flex min-vh-100">
+      <!-- Sidebar Navigation -->
+      <aside class="sidebar d-flex flex-column">
+        <div class="sidebar-brand d-flex align-items-center gap-2 px-4">
+          <i class="bi bi-activity text-primary fs-5"></i>
+          <span class="fw-bold text-white">HealthChecker</span>
+        </div>
+
+        <nav class="nav flex-column p-3 gap-1 flex-grow-1" id="sidebarNav">
+          <button type="button" class="nav-link-btn active" data-section="overview">
+            <i class="bi bi-speedometer2"></i>
+            <span>Overview</span>
+          </button>
+          <button type="button" class="nav-link-btn" data-section="websites">
+            <i class="bi bi-globe2"></i>
+            <span>Websites</span>
+          </button>
+          <button type="button" class="nav-link-btn" data-section="history">
+            <i class="bi bi-clock-history"></i>
+            <span>Check History</span>
+          </button>
+          <button type="button" class="nav-link-btn" data-section="reports">
+            <i class="bi bi-sliders"></i>
+            <span>Reports &amp; Scheduler</span>
+          </button>
+        </nav>
+
+        <div class="sidebar-footer p-3">
+          <div class="small text-secondary mb-1" id="sidebarSchedulerLabel">Scheduler · Active</div>
+          <div class="small font-mono text-light mb-2" id="sidebarIntervalLabel">Every 5 min</div>
+          <button type="button" id="sidebarToggleSchedulerBtn" class="btn btn-sm btn-outline-light w-100">
+            Stop Monitoring
+          </button>
+        </div>
+      </aside>
+
+      <!-- Main Viewport -->
+      <div class="flex-grow-1 d-flex flex-column min-w-0">
+        <header class="topbar d-flex align-items-center justify-content-between px-4 bg-white border-bottom">
+          <div class="small text-muted">
+            Automated Website Health Checker <span class="mx-1">/</span>
+            <strong class="text-dark" id="topbarSectionTitle">Monitoring Overview</strong>
+          </div>
+
+          <div class="d-flex align-items-center gap-2">
+            <a href="/api/reports/download" class="btn btn-sm btn-outline-secondary">
+              <i class="bi bi-download me-1"></i>Download CSV
+            </a>
+            <button type="button" id="checkAllBtn" class="btn btn-sm btn-primary">
+              <i class="bi bi-arrow-repeat me-1"></i>Check All Websites
+            </button>
+          </div>
+        </header>
+
+        <main class="p-4 flex-grow-1">
+          <div id="alertBanner" class="alert alert-danger d-none py-2 px-3 small" role="alert"></div>
+
+          <!-- OVERVIEW SECTION -->
+          <section id="section-overview" class="dashboard-section">
+            <div class="row g-3 mb-4">
+              <div class="col-6 col-lg">
+                <div class="kpi-card p-3 bg-white border rounded-3">
+                  <div class="kpi-label">Total Websites</div>
+                  <div class="kpi-value" id="kpiTotal">0</div>
+                  <div class="kpi-sub" id="kpiEnabled">0 active targets</div>
+                </div>
+              </div>
+              <div class="col-6 col-lg">
+                <div class="kpi-card p-3 bg-white border rounded-3">
+                  <div class="kpi-label">Websites UP</div>
+                  <div class="kpi-value text-success" id="kpiUp">0</div>
+                  <div class="kpi-sub">HTTP 200–399 healthy</div>
+                </div>
+              </div>
+              <div class="col-6 col-lg">
+                <div class="kpi-card p-3 bg-white border rounded-3">
+                  <div class="kpi-label">Websites DOWN</div>
+                  <div class="kpi-value text-danger" id="kpiDown">0</div>
+                  <div class="kpi-sub">Errors, timeouts, 4xx/5xx</div>
+                </div>
+              </div>
+              <div class="col-6 col-lg">
+                <div class="kpi-card p-3 bg-white border rounded-3">
+                  <div class="kpi-label">Avg Response Time</div>
+                  <div class="kpi-value font-mono" id="kpiAvgLatency">0 ms</div>
+                  <div class="kpi-sub">Across checked targets</div>
+                </div>
+              </div>
+              <div class="col-12 col-lg">
+                <div class="kpi-card p-3 bg-white border rounded-3">
+                  <div class="kpi-label">Overall Availability</div>
+                  <div class="kpi-value text-primary font-mono" id="kpiAvailability">0%</div>
+                  <div class="kpi-sub">Operational ratio</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Website Monitoring Table -->
+            <div class="bg-white border rounded-3 mb-4 overflow-hidden">
+              <div class="p-3 border-bottom d-flex flex-wrap align-items-center justify-content-between gap-2">
+                <div>
+                  <h2 class="h6 fw-semibold mb-0">Website Monitoring</h2>
+                  <div class="small text-muted">Live availability, HTTP status codes, and response latency</div>
+                </div>
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                  <input
+                    type="search"
+                    id="searchWebsiteInput"
+                    class="form-control form-control-sm"
+                    placeholder="Search name or URL..."
+                    style="width: 200px"
+                  />
+                  <select id="statusFilterSelect" class="form-select form-select-sm" style="width: 130px">
+                    <option value="ALL">All Status</option>
+                    <option value="UP">UP Only</option>
+                    <option value="DOWN">DOWN Only</option>
+                  </select>
+                  <button type="button" class="btn btn-sm btn-dark" id="openAddModalBtn">
+                    <i class="bi bi-plus-lg me-1"></i>Add Website
+                  </button>
+                </div>
+              </div>
+
+              <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                  <thead class="table-light small">
+                    <tr>
+                      <th>Website Name</th>
+                      <th>Website URL</th>
+                      <th>Current Status</th>
+                      <th class="text-end">HTTP Code</th>
+                      <th class="text-end">Response Time</th>
+                      <th>Last Checked</th>
+                      <th class="text-end">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="monitoringTableBody" class="small"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- Monitoring Charts -->
+            <div class="row g-3 mb-4">
+              <div class="col-lg-6">
+                <div class="bg-white border rounded-3 p-3">
+                  <h3 class="h6 fw-semibold mb-1">Website Availability (%)</h3>
+                  <div class="small text-muted mb-3">Historical uptime percentage per website</div>
+                  <div class="chart-box"><canvas id="availabilityChart"></canvas></div>
+                </div>
+              </div>
+              <div class="col-lg-6">
+                <div class="bg-white border rounded-3 p-3">
+                  <h3 class="h6 fw-semibold mb-1">Response Time (ms)</h3>
+                  <div class="small text-muted mb-3">Latest HTTP GET latency in milliseconds</div>
+                  <div class="chart-box"><canvas id="responseTimeChart"></canvas></div>
+                </div>
+              </div>
+              <div class="col-lg-6">
+                <div class="bg-white border rounded-3 p-3">
+                  <h3 class="h6 fw-semibold mb-1">UP vs DOWN Statistics</h3>
+                  <div class="small text-muted mb-3">Current operational distribution</div>
+                  <div class="chart-box"><canvas id="upDownChart"></canvas></div>
+                </div>
+              </div>
+              <div class="col-lg-6">
+                <div class="bg-white border rounded-3 p-3">
+                  <h3 class="h6 fw-semibold mb-1">Monitoring History</h3>
+                  <div class="small text-muted mb-3">Recent check response time timeline</div>
+                  <div class="chart-box"><canvas id="historyChart"></canvas></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Recent Activity -->
+            <div class="bg-white border rounded-3 overflow-hidden">
+              <div class="p-3 border-bottom d-flex align-items-center justify-content-between">
+                <div>
+                  <h3 class="h6 fw-semibold mb-0">Recent Activity</h3>
+                  <div class="small text-muted">Latest checks, failure alerts, and recovery events</div>
+                </div>
+              </div>
+              <ul id="recentActivityList" class="list-group list-group-flush small"></ul>
+            </div>
+          </section>
+
+          <!-- WEBSITES MANAGEMENT SECTION -->
+          <section id="section-websites" class="dashboard-section d-none">
+            <div class="bg-white border rounded-3 overflow-hidden">
+              <div class="p-3 border-bottom d-flex align-items-center justify-content-between">
+                <div>
+                  <h2 class="h6 fw-semibold mb-0">Configured Websites</h2>
+                  <div class="small text-muted">Manage URLs, toggle monitoring, or trigger manual checks</div>
+                </div>
+                <button type="button" class="btn btn-sm btn-primary" id="openAddModalBtn2">
+                  <i class="bi bi-plus-lg me-1"></i>Add Website
+                </button>
+              </div>
+              <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                  <thead class="table-light small">
+                    <tr>
+                      <th>Name</th>
+                      <th>URL</th>
+                      <th>Monitoring</th>
+                      <th>Status</th>
+                      <th class="text-end">HTTP</th>
+                      <th class="text-end">Latency</th>
+                      <th class="text-end">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="websitesManageBody" class="small"></tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+
+          <!-- HISTORY SECTION -->
+          <section id="section-history" class="dashboard-section d-none">
+            <div class="bg-white border rounded-3 overflow-hidden">
+              <div class="p-3 border-bottom d-flex flex-wrap align-items-center justify-content-between gap-2">
+                <div>
+                  <h2 class="h6 fw-semibold mb-0">Monitoring History</h2>
+                  <div class="small text-muted">Historical SQLite check records</div>
+                </div>
+                <div class="d-flex gap-2">
+                  <select id="historyWebsiteSelect" class="form-select form-select-sm" style="width: 180px">
+                    <option value="">All Websites</option>
+                  </select>
+                  <select id="historyStatusSelect" class="form-select form-select-sm" style="width: 130px">
+                    <option value="">All Statuses</option>
+                    <option value="UP">UP Only</option>
+                    <option value="DOWN">DOWN Only</option>
+                  </select>
+                  <button type="button" id="refreshHistoryBtn" class="btn btn-sm btn-outline-secondary">
+                    Refresh
+                  </button>
+                </div>
+              </div>
+              <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                  <thead class="table-light small">
+                    <tr>
+                      <th>Timestamp</th>
+                      <th>Website</th>
+                      <th>Status</th>
+                      <th class="text-end">HTTP Code</th>
+                      <th class="text-end">Response Time</th>
+                      <th>Error Details</th>
+                    </tr>
+                  </thead>
+                  <tbody id="historyTableBody" class="small"></tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+
+          <!-- REPORTS & SCHEDULER SECTION -->
+          <section id="section-reports" class="dashboard-section d-none">
+            <div class="row g-3">
+              <div class="col-lg-6">
+                <div class="bg-white border rounded-3 p-4">
+                  <h2 class="h6 fw-semibold mb-1">Automated Monitoring Scheduler</h2>
+                  <p class="small text-muted mb-3">Configure background check interval and HTTP request timeout</p>
+                  <div id="settingsAlert" class="alert alert-success d-none py-2 px-3 small"></div>
+                  <form id="schedulerForm" class="row g-3">
+                    <div class="col-sm-6">
+                      <label for="intervalInput" class="form-label small fw-semibold">Interval (minutes)</label>
+                      <input type="number" min="1" max="1440" id="intervalInput" class="form-control form-control-sm font-mono" value="5" />
+                    </div>
+                    <div class="col-sm-6">
+                      <label for="timeoutInput" class="form-label small fw-semibold">Timeout (seconds)</label>
+                      <input type="number" min="1" max="60" id="timeoutInput" class="form-control form-control-sm font-mono" value="10" />
+                    </div>
+                    <div class="col-12 small text-muted">
+                      State: <strong id="schedulerStateText">Running</strong> · Last Run:
+                      <span id="schedulerLastRunText" class="font-mono">Never</span>
+                    </div>
+                    <div class="col-12 d-flex gap-2">
+                      <button type="submit" class="btn btn-sm btn-primary">Save Settings</button>
+                      <button type="button" id="toggleSchedulerBtn" class="btn btn-sm btn-outline-secondary">
+                        Stop Scheduler
+                      </button>
+                    </div>
+                  </form>
+                </div>
+              </div>
+
+              <div class="col-lg-6">
+                <div class="bg-white border rounded-3 p-4">
+                  <h2 class="h6 fw-semibold mb-1">Downloadable Health Reports</h2>
+                  <p class="small text-muted mb-3">Export SQLite monitoring history as CSV files</p>
+                  <a href="/api/reports/download" class="btn btn-sm btn-dark mb-3">
+                    <i class="bi bi-download me-1"></i>Download Full CSV Report
+                  </a>
+                  <div class="small fw-semibold mb-2">Website-Wise CSV Reports</div>
+                  <ul id="reportPerWebsiteList" class="list-group list-group-flush border rounded-2 small"></ul>
+                </div>
+              </div>
+            </div>
+          </section>
+        </main>
+      </div>
+    </div>
+
+    <!-- Add / Edit Website Modal -->
+    <div class="modal fade" id="websiteModal" tabindex="-1" aria-hidden="true">
+      <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h5 class="modal-title fs-6 fw-semibold" id="websiteModalTitle">Add Website</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+          <form id="websiteForm">
+            <div class="modal-body">
+              <div id="modalError" class="alert alert-danger d-none py-2 px-3 small"></div>
+              <input type="hidden" id="websiteIdInput" />
+              <div class="mb-3">
+                <label for="websiteNameInput" class="form-label small fw-semibold">Website Name</label>
+                <input type="text" id="websiteNameInput" class="form-control form-control-sm" required />
+              </div>
+              <div class="mb-3">
+                <label for="websiteUrlInput" class="form-label small fw-semibold">Website URL</label>
+                <input
+                  type="url"
+                  id="websiteUrlInput"
+                  class="form-control form-control-sm font-mono"
+                  placeholder="https://example.com"
+                  required
+                />
+              </div>
+              <div class="form-check">
+                <input class="form-check-input" type="checkbox" id="websiteEnabledInput" checked />
+                <label class="form-check-label small" for="websiteEnabledInput">
+                  Enable automated monitoring
+                </label>
+              </div>
+            </div>
+            <div class="modal-footer">
+              <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+              <button type="submit" class="btn btn-sm btn-primary" id="saveWebsiteBtn">Save Website</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+    <script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+  </body>
+</html>

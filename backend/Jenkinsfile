@@ -1,0 +1,116 @@
+pipeline {
+    agent any
+
+    environment {
+        IMAGE_NAME     = 'website-health-checker-backend'
+        CONTAINER_NAME = "health-checker-backend-${env.BUILD_NUMBER}"
+        HOST_PORT      = '5050'
+        PYTHON_CMD     = 'python'
+        VENV_DIR       = '.venv'
+    }
+
+    // Optional periodic monitoring trigger:
+    // triggers {
+    //     cron('H/15 * * * *')
+    // }
+
+    options {
+        timestamps()
+        disableConcurrentBuilds()
+        buildDiscarder(logRotator(numToKeepStr: '10'))
+    }
+
+    stages {
+        stage('1. GitHub Checkout') {
+            steps {
+                echo 'Checking out backend source code from GitHub...'
+                checkout scm
+            }
+        }
+
+        stage('2. Python Dependency Installation') {
+            steps {
+                echo 'Creating Python virtual environment and installing backend dependencies...'
+                bat '''
+                    if not exist %VENV_DIR% (
+                        %PYTHON_CMD% -m venv %VENV_DIR%
+                    )
+                    call %VENV_DIR%\\Scripts\\activate.bat
+                    python -m pip install --upgrade pip
+                    pip install -r requirements.txt
+                '''
+            }
+        }
+
+        stage('3. Unit Testing') {
+            steps {
+                echo 'Running pytest unit and API integration tests...'
+                bat '''
+                    if not exist reports mkdir reports
+                    call %VENV_DIR%\\Scripts\\activate.bat
+                    pytest -v --junitxml=reports\\junit-results.xml
+                '''
+            }
+        }
+
+        stage('4. Backend Validation') {
+            steps {
+                echo 'Validating Python module compilation and database initialization...'
+                bat '''
+                    if not exist instance mkdir instance
+                    call %VENV_DIR%\\Scripts\\activate.bat
+                    python -m py_compile app.py config.py database.py health_checker.py report_generator.py scheduler.py
+                    python -c "from database import init_db; init_db()"
+                '''
+            }
+        }
+
+        stage('5. Docker Image Build') {
+            steps {
+                echo 'Building Docker image for backend service...'
+                bat '''
+                    docker build -t %IMAGE_NAME%:%BUILD_NUMBER% -t %IMAGE_NAME%:latest .
+                '''
+            }
+        }
+
+        stage('6. Docker Container Execution') {
+            steps {
+                echo 'Running Docker container with persistent volumes and verifying /api/health...'
+                bat '''
+                    docker rm -f %CONTAINER_NAME% 2>nul || exit /b 0
+                    docker run -d --name %CONTAINER_NAME% -p %HOST_PORT%:5000 -v "%WORKSPACE%\\instance:/app/instance" -v "%WORKSPACE%\\reports:/app/reports" %IMAGE_NAME%:%BUILD_NUMBER%
+                    timeout /t 5 /nobreak >nul
+                    curl -f http://localhost:%HOST_PORT%/api/health
+                '''
+            }
+        }
+
+        stage('7. Report Generation') {
+            steps {
+                echo 'Generating CSV health report inside the running Docker container...'
+                bat '''
+                    docker exec %CONTAINER_NAME% python health_checker.py --run-once
+                '''
+            }
+        }
+
+        stage('8. Artifact Archiving') {
+            steps {
+                echo 'Archiving generated CSV reports and JUnit test results...'
+                archiveArtifacts artifacts: 'reports/*.csv, reports/*.xml', fingerprint: true, allowEmptyArchive: false
+                junit allowEmptyResults: true, testResults: 'reports/junit-results.xml'
+            }
+        }
+    }
+
+    post {
+        always {
+            echo 'Cleaning up temporary CI Docker container...'
+            bat '''
+                docker stop %CONTAINER_NAME% 2>nul || exit /b 0
+                docker rm %CONTAINER_NAME% 2>nul || exit /b 0
+            '''
+        }
+    }
+}

@@ -1,0 +1,113 @@
+:root {
+  --navy: #0f172a;
+  --navy-hover: #1e293b;
+  --blue: #2563eb;
+  --bg-canvas: #f8fafc;
+}
+
+body {
+  font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  background-color: var(--bg-canvas);
+  color: #0f172a;
+}
+
+.font-mono {
+  font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.sidebar {
+  width: 240px;
+  flex-shrink: 0;
+  background-color: var(--navy);
+  color: #f8fafc;
+  border-right: 1px solid #1e293b;
+}
+
+.sidebar-brand {
+  height: 64px;
+  border-bottom: 1px solid #1e293b;
+}
+
+.sidebar-footer {
+  border-top: 1px solid #1e293b;
+}
+
+.nav-link-btn {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  width: 100%;
+  padding: 0.6rem 0.85rem;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: #cbd5e1;
+  font-size: 0.875rem;
+  font-weight: 500;
+  text-align: left;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.nav-link-btn:hover {
+  background-color: var(--navy-hover);
+  color: #ffffff;
+}
+
+.nav-link-btn.active {
+  background-color: var(--blue);
+  color: #ffffff;
+}
+
+.topbar {
+  height: 64px;
+}
+
+.kpi-label {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: #64748b;
+}
+
+.kpi-value {
+  font-size: 1.5rem;
+  font-weight: 700;
+  margin-top: 0.35rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.kpi-sub {
+  font-size: 0.75rem;
+  color: #64748b;
+  margin-top: 0.25rem;
+}
+
+.chart-box {
+  position: relative;
+  height: 220px;
+}
+
+.status-up {
+  color: #15803d;
+  font-weight: 600;
+}
+
+.status-down {
+  color: #b91c1c;
+  font-weight: 600;
+}
+
+.status-pending {
+  color: #64748b;
+  font-weight: 500;
+}
+
+@media (max-width: 991.98px) {
+  .app-shell {
+    flex-direction: column;
+  }
+
+  .sidebar {
+    width: 100%;
+  }
+}
